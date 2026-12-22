@@ -32,16 +32,14 @@ This is a plain explanation, not legal advice.
 
 ## Install
 
-You need Raag 0.4 or later, opened at least once. Unpack
-`ytmusic-<version>.tar.gz`, then in its folder:
+1. Download [the add-on](https://github.com/tarang-addons/ytmusic-addon/releases/latest):
+   the file called `ytmusic-<version>.tar.gz`. Leave it packed.
+2. In [Raag](https://github.com/taara-apps/raag/releases/latest) 0.4 or later, open
+   Preferences → Online and press **Install From File…**
+3. Choose the file. That's it.
 
-```sh
-./install.sh
-```
-
-Turn it on in Raag under Preferences → Online (and turn Work Offline off).
-`./install.sh --remove` takes it out again. It needs Python 3.10 or later,
-which nearly every distro has; everything else is inside.
+**Remove**, in the same place, takes it out again. It needs Python 3.10 or later,
+which the Flatpak has and nearly every distro does; everything else is inside.
 
 ## Signing in
 
@@ -54,11 +52,7 @@ and sent only to YouTube.
 
 **With Raag's Flatpak** the add-on can't see your browsers, because Raag can't.
 Export a `cookies.txt` from music.youtube.com with a browser extension while
-signed in, then:
-
-```sh
-./install.sh --cookies ~/Downloads/cookies.txt
-```
+signed in, then choose it with "Sign in with a file" in the same place.
 
 Only YouTube's cookies are kept, in the add-on's folder, readable only by you.
 Treat that file like a password.
@@ -71,17 +65,25 @@ gir1.2-secret-1`). Square covers on downloads need Pillow or `ffmpeg`.
 
 YouTube refuses a song now and then for no good reason; the add-on asks up to
 three times before it gives up. If it keeps happening, YouTube has probably
-changed something. Press **Update** in Preferences → Online: it downloads
-the newest yt-dlp from pypi.org, checks it against PyPI's checksums, tries it
-out and uses it. **Go Back** returns to the one that came with the add-on. If
-that doesn't help, put `{"fast": false}` in a file called `settings.json` in
-the add-on's folder.
+changed something: update.
+
+## Updating
+
+In Raag, press **Check for Updates** in Preferences → Online. It asks GitHub for
+a newer version of this add-on and pypi.org for a newer yt-dlp, and says what it
+found. Only when you then press **Update** does it download anything. Each file is
+checked against its checksum and tried out before it's used, and your sign-in and
+settings stay. **Go Back** returns to the version before. It never checks by
+itself.
+
+If songs still don't load, put `{"fast": false}` in a file called
+`settings.json` in the add-on's folder.
 
 ## Coming from Raag 0.3
 
 YouTube Music was part of Raag up to 0.3.2. Songs you downloaded then stay
-where they are, and this add-on recognises them. The installer takes over a
-cookies file you'd given Raag; a browser sign-in has to be chosen again.
+where they are, and this add-on recognises them. You have to sign in
+again, if you were.
 `youtube-env` and `youtube-tools` in `~/.local/share/raag` are no longer used
 and can be deleted.
 
@@ -96,7 +98,9 @@ and can be deleted.
 | requests, urllib3, idna, charset-normalizer, certifi | Apache-2.0, MIT, BSD-3-Clause, MIT, MPL-2.0 |
 
 Versions and checksums are in `build/python.json` and `build/quickjs.json`;
-`./build.sh` puts it all together (it needs podman). `python3 -m unittest
+`./build.sh` puts it all together (it needs podman), and `./release.sh 0.2.0`
+tests, tags and publishes a version, which everybody's Check for Updates then
+finds. `python3 -m unittest
 discover tests` runs the tests after a build, and `python3 tests/live.py
 dist/ytmusic` tries the real thing without an account. How Raag talks to an add-on is in Raag's
 `docs/addons.md`.

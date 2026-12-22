@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install the YouTube Music add-on for every Raag you have:
+# The same as Install From File… in Raag, for people who like a terminal. It
+# installs the YouTube Music add-on for every Raag you have:
 #
 #   ./install.sh                  install or update it
 #   ./install.sh --cookies FILE   sign in with an exported cookies.txt
@@ -8,7 +9,8 @@
 # It only touches the add-on's own folder inside Raag's data folder.
 set -euo pipefail
 cd "$(dirname "$0")"
-from=ytmusic; [ -d "$from" ] || from=dist/ytmusic
+# In the add-on's own folder, or beside the source after ./build.sh.
+from=.; [ -f addon.json ] || from=dist/ytmusic
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
 places=()
 [ -d "$data/raag" ] && places+=("$data/raag")
@@ -46,5 +48,5 @@ open(sys.argv[3], "w").write(text)' "$to" "$2" "$to/cookies.txt.part")
       echo "Installed for $p"
     done
     echo "Now turn it on in Raag: Preferences → Online." ;;
-  *) sed -n '2,8p' "$0"; exit 2 ;;
+  *) sed -n '2,9p' "$0"; exit 2 ;;
 esac

@@ -28,6 +28,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 # missing. And this folder, for logins.py: python3 -I leaves it out.
 sys.path[:0] = [HERE, os.path.join(HERE, "python")]
 
+import itself  # noqa: E402
 import logins  # noqa: E402
 
 # Where a yt-dlp the user downloaded is kept: one folder per version, and a
@@ -357,6 +358,23 @@ def cmd_playlists():
 def cmd_logins():
     """The logins there are to choose from."""
     return {"logins": [{"key": x["key"], "name": x["name"]} for x in logins.every(os.path.expanduser("~"), COOKIES)]}
+
+
+def cmd_login_file(arg):
+    """Keep an exported cookies.txt: only YouTube's part of it, readable only
+    by its owner. Returns the login's key."""
+    if os.path.getsize(arg["path"]) > 5_000_000:
+        raise ValueError("that isn't a cookies.txt")
+    try:
+        with open(arg["path"], encoding="utf-8") as f:
+            text = logins.youtube_only(f.read())
+    except UnicodeDecodeError:
+        raise ValueError("that isn't a cookies.txt") from None
+    part = COOKIES + ".part"
+    with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+        f.write(text)
+    os.replace(part, COOKIES)
+    return {"key": "cookies-file"}
 
 
 def playlists():
@@ -792,15 +810,44 @@ def needs_newer_python(spec):
     return bool(least) and sys.version_info[:2] < (int(least[1]), int(least[2]))
 
 
-def cmd_update():
-    """Download the newest yt-dlp, with the solver it asks for."""
-    using = yt_dlp.version.__version__
+def newer_yt_dlp():
+    """PyPI's page about a yt-dlp newer than the one in use, or None."""
     latest = release("yt-dlp")
     version = latest["info"]["version"]
     if not VERSION.fullmatch(version):
         raise ValueError("an odd version number")
-    if version_key(version) <= version_key(using):
-        return {"version": using, "updated": False}
+    return latest if version_key(version) > version_key(yt_dlp.version.__version__) else None
+
+
+def cmd_newer():
+    """What there is to update, in words; "" when it's all the newest."""
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        own, tools = pool.submit(itself.newer, HERE), pool.submit(newer_yt_dlp)
+        own, tools = own.result(), tools.result()
+    found = [f"Version {own}"] if own else []
+    if tools:
+        found.append(f"yt-dlp {tools['info']['version']}")
+    return {"newer": " and ".join(found)}
+
+
+def cmd_update():
+    """The newest yt-dlp, then the newest add-on, which takes it along."""
+    tools = update_yt_dlp()
+    own = itself.update(HERE)
+    return {"version": version_text(own, tools), "updated": bool(own or tools)}
+
+
+def version_text(own=None, tools=None):
+    return f"{own or itself.version_of(HERE)} (yt-dlp {tools or yt_dlp.version.__version__})"
+
+
+def update_yt_dlp():
+    """Download the newest yt-dlp, with the solver it asks for. Returns its
+    version, or None when there's nothing newer."""
+    latest = newer_yt_dlp()
+    if not latest:
+        return None
+    using, version = yt_dlp.version.__version__, latest["info"]["version"]
     if needs_newer_python(latest["info"].get("requires_python")):
         raise ValueError(f"yt-dlp {version} needs a newer Python than this computer has")
     pins = [re.match(r"yt-dlp-ejs==([0-9.]+)", r) for r in latest["info"].get("requires_dist") or []]
@@ -831,16 +878,19 @@ def cmd_update():
         path = os.path.join(TOOLS, name)
         if os.path.isdir(path) and name not in keep:
             shutil.rmtree(path, ignore_errors=True)
-    return {"version": version, "updated": True}
+    return version
 
 
 def cmd_version():
-    return {"version": yt_dlp.version.__version__, "updated": TOOLS_IN_USE is not None}
+    return {"version": version_text(), "updated": TOOLS_IN_USE is not None or itself.has_previous(HERE)}
 
 
 def cmd_reset():
-    """Back to the yt-dlp that came with the add-on. The files stay until the
-    next update: a running helper may still load parts of them."""
+    """Back to the version before, or to the yt-dlp this one came with. A
+    yt-dlp's files stay until the next update: a running helper may still load
+    parts of them."""
+    if itself.has_previous(HERE):
+        itself.go_back(HERE)
     try:
         os.remove(os.path.join(TOOLS, "current"))
     except FileNotFoundError:
@@ -1031,10 +1081,12 @@ COMMANDS = {
     "lyrics": lambda r: cmd_lyrics(r["arg"]),
     "covers": lambda r: cmd_covers(r["arg"]),
     "check": lambda r: cmd_check(),
+    "newer": lambda r: cmd_newer(),
     "update": lambda r: cmd_update(),
     "version": lambda r: cmd_version(),
     "reset": lambda r: cmd_reset(),
     "logins": lambda r: cmd_logins(),
+    "login_file": lambda r: cmd_login_file(r["arg"]),
 }
 
 
