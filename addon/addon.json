@@ -1,0 +1,9 @@
+{
+  "protocol": 1,
+  "name": "YouTube Music",
+  "run": "run",
+  "about": "Unofficial, not affiliated with YouTube or Google, and against YouTube’s Terms of Service. Only download what you’re allowed to.",
+  "features": ["account", "photos", "lyrics", "upgrade", "update"],
+  "account_note": "Your likes, playlists and the quality your plan includes. The login is read from your browser when needed and never sent anywhere but YouTube. YouTube could limit or close an account used this way.",
+  "update_note": "Update downloads yt-dlp from pypi.org and runs it"
+}

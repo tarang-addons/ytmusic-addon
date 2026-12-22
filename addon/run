@@ -1,0 +1,7 @@
+#!/bin/sh
+# Raag starts this and talks to it over stdin and stdout. "exec", so that
+# stopping it stops Python too.
+here=$(dirname "$(readlink -f "$0")")
+python=/usr/bin/python3
+[ -x "$python" ] || python=python3
+exec "$python" -I -X pycache_prefix="${RAAG_CACHE_DIR:-/tmp}/pycache" "$here/helper.py" "$@"
