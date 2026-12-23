@@ -1,0 +1,49 @@
+# Publishes the release that release.sh has prepared, in the project's name.
+# It takes that release's files as they are, checks them against SHA256SUMS,
+# makes its own copy, removes the prepared one and puts the copy online.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to publish, such as v0.2.0
+        required: true
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version tag"; exit 1; }
+          api="repos/$GH_REPO/releases"
+          gh api "$api?per_page=100" > all.json
+          jq --arg t "$TAG" '[.[] | select(.tag_name == $t and .author.login != "github-actions[bot]")]' all.json > found.json
+          [ "$(jq length found.json)" = 1 ] || { echo "Expected one prepared release for $TAG, found $(jq length found.json)"; exit 1; }
+          jq '.[0]' found.json > old.json
+          mkdir files
+          jq -r '.assets[] | "\(.id) \(.name)"' old.json | while read -r id name; do
+            gh api -H "Accept: application/octet-stream" "$api/assets/$id" > "files/$(basename "$name")"
+          done
+          (cd files && ls -l && sha256sum -c --strict SHA256SUMS)
+          jq -r .body old.json > notes.md
+          jq -n --arg t "$TAG" --arg n "$(jq -r .name old.json)" --rawfile b notes.md \
+            '{tag_name: $t, name: $n, body: $b, draft: true}' > new.json
+          new=$(gh api -X POST "$api" --input new.json --jq .id)
+          for f in files/*; do
+            curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary "@$f" "https://uploads.github.com/$api/$new/assets?name=$(basename "$f")" | jq -r '"\(.name) \(.size) \(.state)"'
+          done
+          [ "$(gh api "$api/$new" --jq '[.assets[] | select(.state == "uploaded")] | length')" = "$(ls files | wc -l)" ]
+          # From here to the last line there is no release online: seconds.
+          gh api -X DELETE "$api/$(jq .id old.json)"
+          gh api -X PATCH "$api/$new" -F draft=false -f make_latest=true --jq '"\(.tag_name) by \(.author.login)"'
